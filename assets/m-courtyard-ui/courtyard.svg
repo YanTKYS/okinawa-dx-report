@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 120" preserveAspectRatio="xMidYMid slice">
+  <!-- Diminishing rows of paving flank a widening central approach. -->
+  <defs>
+    <pattern id="paving" width="64" height="32" patternUnits="userSpaceOnUse">
+      <rect width="64" height="32" fill="#91372c"/>
+      <path d="M0 0h64v16H0z" fill="#a44333"/>
+      <path d="M0 0h64 M0 16h64 M16 0l2 16 M48 16l3 16" fill="none" stroke="#bf6650" stroke-width="1.1"/>
+    </pattern>
+    <g id="left">
+      <rect width="700" height="120" fill="#933a2d"/>
+      <g fill="url(#paving)">
+        <path transform="matrix(.56 0 .62 .31 -165 0)" d="M0 0h1530v64H0z"/>
+        <path transform="matrix(.75 0 .64 .46 -155 20)" d="M0 0h1160v64H0z"/>
+        <path transform="matrix(1 0 .65 .67 -110 49)" d="M0 0h840v64H0z"/>
+        <path transform="matrix(1.4 0 .67 .95 -115 92)" d="M0 0h600v48H0z"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#left"/>
+  <use href="#left" transform="translate(1280 0) scale(-1 1)"/>
+  <path d="M588 -2h104l106 124H482z" fill="#8a3228" stroke="#d2a06a" stroke-width="1.5"/>
+  <path d="M55 0v120m1170-120v120" stroke="#743126" stroke-width="8"/>
+  <path d="M50 0v120m10-120v120m1160-120v120m10-120v120" stroke="#cc8861"/>
+</svg>

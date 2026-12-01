@@ -1029,8 +1029,12 @@ function renderFocus(){
   var same = names(function(r){ return r._orgGroup === f._orgGroup && !isFocus(r); });
 
   box.innerHTML =
-    '<p class="focushead"><span class="chip focus">選択中</span> <b>' + esc(f._name) + '</b>' +
-      '<span class="tmeta">団体コード ' + esc(txt(f.municipality_code)) + '</span></p>' +
+    /* 選択市の台帳（御庭）：主題（市名）を先に、団体コード・組織類型は参照値として静的に添える */
+    '<div class="mc-record" role="group" aria-labelledby="focusSubject">' +
+      '<h3 id="focusSubject">' + esc(f._name) + ' <span class="chip focus">選択中</span></h3>' +
+      '<dl class="mc-reference mc-id"><dt>団体コード</dt><dd class="num">' + esc(txt(f.municipality_code)) + '</dd></dl>' +
+      '<dl class="mc-reference mc-org"><dt>組織類型</dt><dd>' + (org?esc(org.name):'不明') + '</dd></dl>' +
+    '</div>' +
     '<div class="reqgrid">' +
       stat('DX・情報関係業務担当職員数', (f._dxinfo===null?'不明':fmt(f._dxinfo)+'<span class="of">人</span>'), rankTxt) +
       distStat +

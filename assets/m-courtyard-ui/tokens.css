@@ -1,0 +1,18 @@
+/* 御庭（M案）。画面のルートにこのクラスを付けるか、対象アプリのテーマに移す。 */
+.mc-theme {
+  --mc-paper: #f8f4eb;
+  --mc-sheet: #fffbf1;
+  --mc-stone: #eae2d2;
+  --mc-ink: #2e241c;
+  --mc-muted: #675848;
+  --mc-header: #403229;
+  --mc-header-hover: #624a3b;
+  --mc-on-dark: #fff5e4;
+  --mc-red: #88392c;
+  --mc-brass: #aa8550;
+  --mc-rule: #c3b39a;
+  --mc-control: #76654f;
+  --mc-focus: #18587a;
+  --mc-serif: "Noto Serif CJK JP", "Yu Mincho", "Hiragino Mincho ProN", serif;
+  --mc-sans: system-ui, "Yu Gothic", "Hiragino Kaku Gothic ProN", sans-serif;
+}
