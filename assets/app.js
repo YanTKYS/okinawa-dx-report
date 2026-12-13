@@ -64,7 +64,8 @@ var PRESET_PAIRS = [
 ];
 
 var STATE = {muni:[], evidence:[], rubric:[], scoring:[], focus:null,
-             sort:{key:'_code', dir:1}, scope:'sensitivity'};
+             sort:{key:'_code', dir:1}, scope:'sensitivity',
+             axis:'_dxinfo', compareRows:null};   /* 8. 市別比較表で比べる指標（表示のみ） */
 
 /* ============================ CSV ============================ */
 
@@ -1227,6 +1228,7 @@ function renderTable(){
       return '<td class="' + (c.stick?'stick':'') + (isMissing(v)?' missing':'') + '">' + esc(txt(v)) + '</td>';
     }).join('') + '</tr>';
   }).join('') || '<tr><td colspan="' + COLUMNS.length + '" class="empty">該当する市がありません。検索語または絞り込みを変更してください。</td></tr>';
+  renderCompare(rows);
   document.getElementById('tcount').innerHTML = '表示 <b class="num">' + rows.length + '</b> 市 / 全' + STATE.muni.length + '市';
   document.getElementById('tmeta').innerHTML =
     '既定は団体コード順。' +
@@ -1241,6 +1243,126 @@ function renderTable(){
       if(again) again.focus();
     });
   });
+}
+
+/* ---------- 8. 市別比較表：指標を選んで、各市の同じ位置に並べる ----------
+   比べる指標（軸）の切替と「注目する市」の選択は別の操作。軸を替えても、表示中の市
+   （検索・絞り込み）・並び順（表の並べ替え）・注目する市は保つ。
+   指標は上の表に既にある数値列だけで、新しい指標・順位・スコアは作らない。
+   棒は指標ごとに全11市で共通の尺度とし、絞り込みによって尺度は変えない。
+   欠損は「不明」「算出不能」と文字で示し、棒を描かない（0として扱わない）。 */
+var COMPARE_AXES = [
+  {key:'_dxinfo', label:'DX・情報関係業務担当職員数', unit:'人', digits:0, scale:'max',
+   tier:'主分析の説明変数（総務省・広義・2024年4月1日）',
+   note:DXINFO_NOTE},
+  {key:'_dxinfoPer10k', label:'人口1万人あたり DX・情報関係業務担当職員数', unit:'人', digits:2, scale:'max',
+   tier:'主分析の説明変数（広義人員 ÷ 人口 × 1万）', denom:'pop',
+   note:'分母は各市の人口。広義人員と人口の両方が取得できた市だけ算出する。'},
+  {key:'_dx', label:'参考：DX専任・主担当人数（狭義）', unit:'人', digits:0, scale:'max',
+   tier:'補助分析（自治体公表組織図・年度は市により異なる）',
+   note:'職務別に分離できた狭義の人数。<b>広義の「DX・情報関係業務担当職員数」とは定義が異なり、合算・比較しない。</b>'},
+  {key:'_impl', label:'実装成果スコア（素点）', unit:'点', digits:1, scale:'points', maxKey:'_implMax', rateKey:'_implRate',
+   tier:'主分析の被説明変数',
+   note:'未確認の項目は得点に含まれない。<b>未確認は「取り組んでいない」ことを意味しない</b>ため、未確認率と併せて読む。'},
+  {key:'_score', label:'総合DXスコア（素点）', unit:'点', digits:1, scale:'points', max:100, rateKey:'_unconfRate',
+   tier:'感度分析のみ（説明変数と構成概念が重複する項目を含む）',
+   note:'主結論には用いない。未確認率と併せて読む。'},
+  {key:'_implRate', label:'実装成果スコアの未確認率', unit:'%', digits:1, scale:'percent', denom:'impl',
+   tier:'調査の到達度（主分析の対象判定：30%以下）',
+   note:'分母は実装成果スコアの配点。確認済み0点は未確認に含めない。'}
+];
+
+function axisOf(k){ return COMPARE_AXES.filter(function(a){ return a.key === k; })[0] || COMPARE_AXES[0]; }
+
+function renderCompareAxes(){
+  var box = document.getElementById('miAxes');
+  if(!box) return;
+  box.innerHTML = COMPARE_AXES.map(function(a){
+    var on = a.key === STATE.axis;
+    return '<button type="button" class="mi-axis-btn' + (on?' is-on':'') + '" data-axis="' + a.key + '" aria-pressed="' + on + '">' +
+      '<span class="mi-mark" aria-hidden="true">' + (on?'✓':'') + '</span>' + esc(a.label) +
+      '<span class="mi-unit">（' + a.unit + '）</span></button>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('.mi-axis-btn'), function(btn){
+    btn.addEventListener('click', function(){
+      var k = btn.getAttribute('data-axis');
+      if(k === STATE.axis) return;
+      STATE.axis = k;
+      renderCompareAxes();
+      renderCompare(STATE.compareRows || STATE.muni);
+      var again = box.querySelector('.mi-axis-btn[data-axis="' + k + '"]');
+      if(again) again.focus();
+    });
+  });
+}
+
+function renderCompare(rows){
+  var body = document.getElementById('miBody');
+  if(!body) return;
+  STATE.compareRows = rows;
+  if(!document.querySelector('#miAxes .mi-axis-btn')) renderCompareAxes();
+  var a = axisOf(STATE.axis);
+  var all = STATE.muni, has = function(r){ return r[a.key] !== null; };
+  var allKnown = all.filter(has), shownKnown = rows.filter(has);
+
+  /* 共通尺度：人数は全11市の最大値、点は配点、率は100% */
+  var scaleMax, scaleTxt;
+  if(a.scale === 'percent'){ scaleMax = 100; scaleTxt = '棒の全幅＝100%'; }
+  else if(a.scale === 'points'){
+    scaleMax = a.max || (all[0] ? all[0][a.maxKey] : null) || 100;
+    scaleTxt = '棒の全幅＝配点' + fmt(scaleMax,0) + '点';
+  }else{
+    scaleMax = allKnown.length ? Math.max.apply(null, allKnown.map(function(r){ return r[a.key]; })) : null;
+    scaleTxt = scaleMax ? '棒の全幅＝全' + all.length + '市の最大値 ' + fmt(scaleMax,a.digits) + a.unit + '（絞り込みでは変わらない）' : '値のある市がないため棒は描かない';
+  }
+
+  function missingText(r){
+    if(a.key === '_dxinfo') return '不明（総務省値 未取得）';
+    if(a.key === '_dxinfoPer10k') return r._dxinfo === null ? '算出不能（広義人員 未取得）' : '算出不能（人口 未取得）';
+    if(a.key === '_dx') return '不明（狭義の人数を確認できていない）';
+    return '不明';
+  }
+  function denomText(r){
+    if(a.denom === 'pop')
+      return '分母：人口 ' + (r._pop === null ? '不明' : fmt(r._pop,0) + '人（' + esc(txt(r.population_source_date)) + '）');
+    if(a.denom === 'impl'){
+      var mx = r._implMax, jd = r._implJudge;
+      return '分母：配点 ' + (mx===null?'不明':fmt(mx,0) + '点') + '／うち未確認 ' +
+        (mx===null||jd===null ? '不明' : fmt(mx - jd,0) + '点');
+    }
+    if(a.rateKey){
+      var rt = r[a.rateKey];
+      return '未確認率 ' + (rt===null ? '不明' : fmt(rt,1) + '%');
+    }
+    return '';
+  }
+
+  var list = rows.map(function(r){
+    var v = r[a.key], miss = v === null, foc = isFocus(r);
+    var w = (!miss && scaleMax) ? Math.max(0, Math.min(100, v / scaleMax * 100)) : 0;
+    var d = denomText(r);
+    return '<li class="mi-cand' + (foc?' is-focus':'') + (miss?' is-missing':'') + '">' +
+      '<p class="mi-city">' + esc(r._name) + (foc?' <span class="chip focus">選択中</span>':'') + '</p>' +
+      '<p class="mi-axisname">' + esc(a.label) + '（' + a.unit + '）</p>' +
+      '<p class="mi-value num">' + (miss ? '<span class="missing">' + missingText(r) + '</span>'
+        : fmt(v,a.digits) + '<span class="of">' + a.unit + (a.scale==='points' ? ' / ' + fmt(scaleMax,0) + '点' : '') + '</span>') + '</p>' +
+      '<p class="mi-bar">' + (miss ? '<span class="mi-track is-empty" aria-hidden="true"></span>'
+        : '<span class="mi-track" aria-hidden="true"><i style="width:' + w.toFixed(1) + '%"></i></span>') + '</p>' +
+      '<p class="mi-denom">' + d + '</p>' +
+      '</li>';
+  }).join('');
+
+  var cap = document.getElementById('miCaption');
+  if(cap) cap.innerHTML = '<span class="mi-caption-label">比べる指標</span>' +
+      '<b>' + esc(a.label) + '</b>（単位：' + a.unit + '）<span class="mi-tier">' + esc(a.tier) + '</span>';
+  body.innerHTML =
+    '<p class="mi-counts">この指標の値がある市：表示中 <b class="num">' + shownKnown.length + '</b> / ' + rows.length + '市' +
+      '（全体 <b class="num">' + allKnown.length + '</b> / ' + all.length + '市）。' + scaleTxt + '。</p>' +
+    (rows.length
+      ? '<ol class="mi-list" aria-label="' + esc(a.label) + 'の市別比較">' + list + '</ol>'
+      : '<p class="empty">該当する市がありません。検索語または絞り込みを変更してください。</p>') +
+    '<p class="hint">' + a.note + ' 並び順は下の表と同じ（既定は団体コード順・列見出しで並べ替え）で、指標を替えても変わらない。' +
+      '「不明」「算出不能」は0ではなく、棒を描いていない。</p>';
 }
 
 /* ---------- 10. データ充足度・情報確度 ---------- */

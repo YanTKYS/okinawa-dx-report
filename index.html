@@ -196,12 +196,19 @@
     <!-- 8 --------------------------------------------------------------- -->
     <section id="s-table">
       <h2><span class="idx">8</span>市別比較表</h2>
-      <p class="lede">列見出しを押すと並べ替え（もう一度押すと逆順）。「不明」は欠損として扱い、0とは区別して常に末尾に配置する。</p>
+      <p class="lede">比べる指標を選ぶと、各市の同じ位置に同じ単位・同じ尺度で値を並べる。下の表は列見出しを押すと並べ替え（もう一度押すと逆順）。「不明」は欠損として扱い、0とは区別して常に末尾に配置する。</p>
       <div class="tablebox">
         <div class="toolbar no-print" role="search" aria-label="市別比較表の検索と絞り込み">
           <div class="field"><label for="tsearch">市名・部署名で検索</label><input type="search" id="tsearch" placeholder="市名・部署名を入力"></div>
           <div class="field"><label for="tfilter">組織類型で絞り込み</label><select id="tfilter"></select></div>
           <p class="toolbar-count" id="tcount" aria-live="polite"></p>
+        </div>
+        <div class="mi-compare" id="miCompare" aria-labelledby="miTitle">
+          <h3 id="miTitle">比べる指標を選ぶ</h3>
+          <p class="mi-help no-print">指標を選ぶと、上で絞り込んだ市の同じ位置にその指標の値と棒を並べます。指標を替えても、表示中の市・並び順・「注目する市」は変わりません。</p>
+          <div class="mi-axes no-print" id="miAxes" role="group" aria-label="比べる指標"></div>
+          <p class="mi-caption" id="miCaption" aria-live="polite"></p>
+          <div id="miBody"></div>
         </div>
         <div class="tablewrap"><table class="datatable"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
       </div>
@@ -244,6 +251,7 @@
     </ul>
     <p>静的HTML/CSS/JavaScriptのみで構成。ビルド処理・フレームワーク・外部CDNに依存しない。表示内容はすべて <code>data/</code> 配下のCSVから生成される。</p>
     <p>画面デザインは「御庭（M案）」（<code>m-courtyard-ui</code>）の配色・枠・配置を取り入れている。MIT License（Copyright (c) 2026 YanTKYS）。許諾文の全文：<a href="assets/m-courtyard-ui/LICENSE">assets/m-courtyard-ui/LICENSE</a></p>
+    <p>「8. 市別比較表」の指標比較は、糸満意匠室「道の駅の彩り」（<code>itoman-michinoeki-ui</code>、MIT License）の配置と操作の考え方を取り入れている。</p>
   </div>
 </footer>
 
