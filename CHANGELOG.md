@@ -2,6 +2,13 @@
 
 ## 未リリース（検証ブランチ）
 
+### 市別比較表に「道の駅の彩り」を適用（独立適用検証・第3弾・Issue 6）
+
+- 使用Skill：`itoman-michinoeki-ui`（YanTKYS/itoman-design、固定コミット `819bbd9ea59f9cebff43eb96f8efb9d92a2c00a9`）の SKILL.md のみをデザイン指示として参照。文章・コードの転用はなし。
+- `index.html`：「8. 市別比較表」のツールバーと表の間に、比べる指標の選択（押下状態つきボタン群）と市別の比較帯を追加。フッターに出典表示を追加。
+- `assets/app.js`：`COMPARE_AXES`（表の既存の数値列6つ）と `renderCompare`。表の検索・絞り込み・並べ替えの結果をそのまま使い、棒は指標ごとに全11市共通の尺度。採点・集計・相関計算・CSV読込・URL処理は変更なし。
+- `assets/style.css`：比較領域に限って配色（紫＝選択中の指標、橙の縁＝候補の区切り）・明朝体見出し・候補間16px・狭幅の縦積み（軸名と単位を各市で繰り返す）・印刷・強制カラーを追加。
+
 ### 閲覧ページに「御庭（M案）」を適用（独立適用検証・Issue 4）
 
 - 使用Skill：`m-courtyard-ui`（metadata.version `0.3.0-dev`）。同梱ZIP `m-courtyard-ui.zip`（コミット `30b1ccc97d4f4709c23a9ac525cc1b6984483c3d`）の SKILL.md・references・assets・LICENSE のみをデザイン資料として使用。

@@ -413,6 +413,53 @@ footer.foot :focus-visible{outline-color:var(--mc-on-dark);box-shadow:0 0 0 2px 
 footer.foot code{background:rgba(255,245,228,.14);color:var(--mc-on-dark)}
 .footlinks{list-style:none;display:flex;flex-wrap:wrap;gap:6px 24px;margin:0 0 12px;padding:0}
 
+/* ---------- 8. 市別比較表：指標の比較（道の駅の彩り） ----------
+   比べる指標を先に選び、各市（候補）の同じ位置に同じ単位の値と共通尺度の棒を置く。
+   糸満意匠室「道の駅の彩り」（itoman-michinoeki-ui, MIT）の配色・配置をこの領域に限って適用する。
+   選択中の指標＝果皮の紫（押下状態は aria-pressed・✓・文字でも示す）、候補の区切り＝橙の縁。
+   注目する市は既存どおり朱の太枠と「選択中」の文字で示し、棒の色だけには頼らない。 */
+.mi-compare{--mi-primary:#823354;--mi-ink:#382637;--mi-ground:#fff7e9;--mi-accent:#ed7734;--mi-leaf:#4e7d3a;
+  background:var(--mi-ground);color:var(--mi-ink);border:1px solid var(--line);border-bottom:0;padding:20px 20px 8px}
+.mi-compare h3{margin:0 0 6px;font-family:var(--mc-serif);font-size:20px;letter-spacing:.03em}
+.mi-help{margin:0 0 12px;font-size:14px;line-height:1.7;color:var(--muted);max-width:56em}
+.mi-axes{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.mi-axis-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 14px 6px 10px;margin:0;
+  font:inherit;font-size:14px;line-height:1.4;text-align:left;color:var(--mi-primary);background:var(--sheet);
+  border:1px solid var(--mi-primary);border-radius:6px;cursor:pointer}
+.mi-axis-btn:hover{background:#f6e7ec}
+.mi-axis-btn.is-on{color:#fff;background:var(--mi-primary);font-weight:700}
+.mi-axis-btn .mi-mark{display:inline-block;width:1em;text-align:center;flex:none}
+.mi-axis-btn .mi-unit{font-weight:400}
+.mi-caption{margin:0;padding:0 0 8px;border-bottom:3px solid var(--mi-leaf);font-size:16px;line-height:1.6}
+.mi-caption-label{display:inline-block;margin-right:10px;padding:0 8px;font-size:12px;font-weight:700;color:#fff;
+  background:var(--mi-primary);border-radius:3px;vertical-align:2px}
+.mi-tier{display:block;font-size:13px;color:var(--muted)}
+.mi-counts{margin:8px 0 16px;font-size:14px;color:var(--mi-ink)}
+.mi-list{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+/* 列幅は最小値まで縮む。最小合計＝6.5em+8.5em+80px+9em（=464px）＋列間48px＋行のpadding/枠31px≒543px。
+   目次がある最も狭い幅1024px（スクロールバー15pxを引くと1009px）でも、比較領域の内側は
+   1009−64（.wrap）−288（目次＋間隔）−42（比較領域のpadding/枠）≒615px。768pxでは 753−48−42≒663px。
+   767px以下は下の @media で縦積みに切り替える。市名は「選択中」の印ごと折り返せる。 */
+.mi-cand{display:grid;grid-template-columns:minmax(6.5em,9em) minmax(8.5em,12em) minmax(80px,1fr) minmax(9em,18em);
+  grid-template-areas:"city value bar denom";align-items:center;column-gap:16px;
+  background:var(--sheet);border:1px solid var(--line);border-left:6px solid var(--mi-accent);padding:8px 12px}
+.mi-cand p{margin:0}
+.mi-city{grid-area:city;font-weight:700;font-size:15px;min-width:0;overflow-wrap:anywhere}
+.mi-axisname{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.mi-value{grid-area:value;text-align:right;font-family:inherit;font-size:20px;font-weight:700;line-height:1.3;white-space:nowrap}
+.mi-value .of{margin-left:2px;font-size:13px;font-weight:400;color:var(--muted)}
+.mi-value .missing{font-size:13px;font-weight:400;color:var(--muted);white-space:normal}
+.mi-bar{grid-area:bar}
+.mi-track{display:block;height:14px;background:var(--line-soft)}
+.mi-track > i{display:block;height:100%;background:var(--mi-primary)}
+.mi-track.is-empty{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line-soft) 5px 7px);border:1px dashed var(--line)}
+.mi-denom{grid-area:denom;font-size:13px;line-height:1.5;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.mi-cand.is-focus{border:2px solid var(--sel);border-left:6px solid var(--sel);background:var(--sel-bg);padding:7px 11px}
+.mi-cand.is-focus .mi-city{color:var(--sel)}
+.mi-compare .hint{margin:12px 0 12px}
+.mi-compare .empty{color:var(--muted);padding:16px 0}
+.mi-compare + .tablewrap{border-radius:0 0 var(--radius) var(--radius)}
+
 /* ---------- タブレット・モバイル：目次を上部バーに ---------- */
 @media (max-width:1023px){
   .layout,.layout.wrap{display:block;padding:0}
@@ -480,6 +527,12 @@ footer.foot code{background:rgba(255,245,228,.14);color:var(--mc-on-dark)}
   th,td{padding:8px 10px}
   .sortbtn{padding:8px 10px}
   .grouphead .gdesc{margin-left:0;flex-basis:100%}
+  .mi-compare{padding:16px 12px 4px}
+  .mi-axis-btn{flex:1 1 100%}
+  .mi-cand{grid-template-columns:minmax(0,1fr);grid-template-areas:"city" "axisname" "value" "bar" "denom";row-gap:4px}
+  .mi-axisname{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:normal;
+               grid-area:axisname;font-size:12px;color:var(--muted)}
+  .mi-value{text-align:left}
 }
 @media (min-width:768px) and (max-width:1100px){
   .findings .caution.wide ul{columns:1}
@@ -513,6 +566,12 @@ footer.foot code{background:rgba(255,245,228,.14);color:var(--mc-on-dark)}
   #pairs{grid-template-columns:1fr 1fr;gap:8pt}
   .cards{grid-template-columns:repeat(3,1fr);gap:6pt}
   .status,.caution,.fbox,.pair,.card,.req,.shortage,.grouprow,figure.chartbox,details.ev,.legend{break-inside:avoid}
+  .mi-compare{padding:6pt 0 0;border:0;background:none}
+  .mi-compare h3{font-size:11.5pt}
+  .mi-list{gap:3pt}
+  .mi-cand{grid-template-columns:7em 9em minmax(0,1fr) 14em;padding:2pt 5pt;break-inside:avoid}
+  .mi-value{font-size:10pt}
+  .mi-caption,.mi-counts,.mi-denom{font-size:8.5pt}
   details.more{border:0;margin:6pt 0}
   details.more > summary{color:#000;padding:2pt 0}
   details.more > summary::before{display:none}
@@ -536,5 +595,7 @@ footer.foot code{background:rgba(255,245,228,.14);color:var(--mc-on-dark)}
   tr.is-focus > td.stick{border-left:4px solid Highlight}
   th.is-focus{border-bottom:3px solid Highlight}
   .chip.focus,.mc-record,.pair.is-focus,.card.is-focus,details.ev.is-focus{border-color:Highlight}
-  .meter > i,.hbar > i,.req .bar > i{background:Highlight}
+  .meter > i,.hbar > i,.req .bar > i,.mi-track > i{background:Highlight}
+  .mi-axis-btn.is-on{border:3px solid Highlight}
+  .mi-cand.is-focus{border-color:Highlight}
 }
