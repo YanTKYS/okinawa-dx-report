@@ -436,11 +436,15 @@ footer.foot code{background:rgba(255,245,228,.14);color:var(--mc-on-dark)}
 .mi-tier{display:block;font-size:13px;color:var(--muted)}
 .mi-counts{margin:8px 0 16px;font-size:14px;color:var(--mi-ink)}
 .mi-list{list-style:none;margin:0;padding:0;display:grid;gap:16px}
-.mi-cand{display:grid;grid-template-columns:9em 12em minmax(120px,1fr) minmax(12em,18em);
+/* 列幅は最小値まで縮む。最小合計＝6.5em+8.5em+80px+9em（=464px）＋列間48px＋行のpadding/枠31px≒543px。
+   目次がある最も狭い幅1024px（スクロールバー15pxを引くと1009px）でも、比較領域の内側は
+   1009−64（.wrap）−288（目次＋間隔）−42（比較領域のpadding/枠）≒615px。768pxでは 753−48−42≒663px。
+   767px以下は下の @media で縦積みに切り替える。市名は「選択中」の印ごと折り返せる。 */
+.mi-cand{display:grid;grid-template-columns:minmax(6.5em,9em) minmax(8.5em,12em) minmax(80px,1fr) minmax(9em,18em);
   grid-template-areas:"city value bar denom";align-items:center;column-gap:16px;
   background:var(--sheet);border:1px solid var(--line);border-left:6px solid var(--mi-accent);padding:8px 12px}
 .mi-cand p{margin:0}
-.mi-city{grid-area:city;font-weight:700;font-size:15px;white-space:nowrap}
+.mi-city{grid-area:city;font-weight:700;font-size:15px;min-width:0;overflow-wrap:anywhere}
 .mi-axisname{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .mi-value{grid-area:value;text-align:right;font-family:inherit;font-size:20px;font-weight:700;line-height:1.3;white-space:nowrap}
 .mi-value .of{margin-left:2px;font-size:13px;font-weight:400;color:var(--muted)}
@@ -449,7 +453,7 @@ footer.foot code{background:rgba(255,245,228,.14);color:var(--mc-on-dark)}
 .mi-track{display:block;height:14px;background:var(--line-soft)}
 .mi-track > i{display:block;height:100%;background:var(--mi-primary)}
 .mi-track.is-empty{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--line-soft) 5px 7px);border:1px dashed var(--line)}
-.mi-denom{grid-area:denom;font-size:13px;line-height:1.5;color:var(--muted)}
+.mi-denom{grid-area:denom;font-size:13px;line-height:1.5;color:var(--muted);min-width:0;overflow-wrap:anywhere}
 .mi-cand.is-focus{border:2px solid var(--sel);border-left:6px solid var(--sel);background:var(--sel-bg);padding:7px 11px}
 .mi-cand.is-focus .mi-city{color:var(--sel)}
 .mi-compare .hint{margin:12px 0 12px}
