@@ -2,6 +2,10 @@
 
 ## 未リリース（検証ブランチ）
 
+### faviconの設定（Issue 8）
+
+- `index.html`：SVG favicon を data URI で埋め込み（朱の地に生成りの棒グラフ、金の基線。配色は御庭に合わせた）。結果の傾向を示唆しないよう、棒は右上がりにしていない。外部依存・追加ファイルなし。画面の表示・機能は変更なし。
+
 ### 市別比較表に「道の駅の彩り」を適用（独立適用検証・第3弾・Issue 6）
 
 - 使用Skill：`itoman-michinoeki-ui`（YanTKYS/itoman-design、固定コミット `819bbd9ea59f9cebff43eb96f8efb9d92a2c00a9`）の SKILL.md のみをデザイン指示として参照。文章・コードの転用はなし。
