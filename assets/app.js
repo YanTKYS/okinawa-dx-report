@@ -185,7 +185,9 @@ function derive(rows){
     else if(isMissing(info))                               r._funcType = 'unknown';
     else                                                   r._funcType = 'separated';
 
-    r._hasBpr = !isMissing(r.bpr_department);
+    /* 「兼務：」は専管組織ではない（採点 IV-1 の半点と同じ区分） */
+    r._bprConcurrent = /^兼務/.test(String(r.bpr_department || '').trim());
+    r._hasBpr = !isMissing(r.bpr_department) && !r._bprConcurrent;
     return r;
   });
 }
@@ -323,6 +325,13 @@ function ciText(ci){
   return '95%CI [' + ci[0].toFixed(3) + ', ' + ci[1].toFixed(3) + ']' +
          ((ci[0] < 0 && ci[1] > 0) ? '（0をまたぐ）' : '');
 }
+/* 信頼区間が0をまたぐか。文章の断定を固定文言にせず、計算結果に合わせる */
+function crossesZero(ci){ return !ci || (ci[0] < 0 && ci[1] > 0); }
+function crossText(cis){
+  var n = cis.filter(crossesZero).length;
+  return n === cis.length ? 'いずれも0をまたいでおり、関係の符号は確定していない'
+       : (n === 0 ? 'いずれも0をまたいでいない' : '一部が0をまたいでおり、指標によって判断が分かれる');
+}
 /* n に応じた分析の位置づけ。n<6 を「主分析」とは呼ばない。 */
 function tierLabel(n, scope){
   if(n < MIN_N_CALC) return '算出不能';
@@ -417,7 +426,7 @@ function showLoadError(err){
 /* ============================ 描画 ============================ */
 
 function renderAll(){
-  renderSummary(); renderConclusion(); renderFocusSections();
+  renderSummary(); renderConclusion(); renderDataNotes(); renderFocusSections();
   renderConfidence(); renderFooterMeta();
   initScrollSpy();
   if(location.hash){ var t = document.querySelector(location.hash); if(t) t.scrollIntoView(); }
@@ -515,6 +524,20 @@ function renderSummary(){
       '</dl></div>' : '');
 }
 
+/* index.html の説明文のうち、データで変わる数値（未確認率の幅・臨界値） */
+function renderDataNotes(){
+  var rates = STATE.muni.map(function(r){ return r._implRate; }).filter(function(v){ return v !== null; });
+  var el = document.getElementById('uncRange');
+  if(el && rates.length) el.textContent = fmt(Math.min.apply(null, rates),1) + '%〜' + fmt(Math.max.apply(null, rates),1) + '%';
+  el = document.getElementById('critNote');
+  if(!el) return;
+  var ns = [headline('main','_impl').n, headline('sensitivity','_impl').n]
+    .filter(function(n, i, a){ return critical(RHO_CRIT, n) !== null && a.indexOf(n) === i; });
+  if(ns.length) el.textContent = ns.map(function(n){
+    return 'n=' + n + ' では ρ = ' + critical(RHO_CRIT, n).toFixed(3) + '、r = ' + critical(R_CRIT, n).toFixed(3);
+  }).join('／');
+}
+
 /* ---------- 2. 結論 ---------- */
 
 function renderConclusion(){
@@ -540,7 +563,8 @@ function renderConclusion(){
   var confirmed = [
     '<b>5本のDeep Researchを正式統合し、11市×21項目＝231レコードを凍結ルーブリックで採点し直した。</b>' +
       'Deep Research本文の得点候補（配点超過を含む）は採用せず、<code>data/scoring_rubric.csv</code> のみを正として' +
-      '「証拠 → ルーブリック条件 → 点数」の順で判定している。',
+      '「証拠 → ルーブリック条件 → 点数」の順で判定している。' +
+      '2027年1月に総務省の個別資料と各市の公表資料を原資料で確認し、採点と人員データを更新した。',
     '<b>被説明変数を2層に分けた。</b>主分析は<b>実装成果スコア</b>' +
       '（II行政手続DX＋III内部業務DX＋IV-2 BPR実績＋VI住民サービス／60点）。' +
       '総合100点スコアには「全庁的推進本部」「BPR専管組織」「外部専門人材」「デジタル人材の採用・配置」など' +
@@ -552,19 +576,28 @@ function renderConclusion(){
       '総合スコアでは ' + eligT.length + '市' + (eligT.length ? '（' + esc(eligT.join('、')) + '）' : '') + 'である。',
     '<b>補集合からの否定推定（旧・導出規則R3）を廃止した。</b>' +
       '第5回Deep Researchは末尾で途切れており列挙が網羅的である保証が無いため、' +
-      '「取組ありに挙がっていないから0点」とした28レコードを<b>未確認へ差し戻した</b>。' +
+      '「取組ありに挙がっていないから0点」とした28レコードは<b>いったん未確認へ差し戻し</b>、自治体別の原資料で確認できたものだけを採点した。' +
       '確認済み0点は自治体を名指しで「無い／未実施」と報告しているもの' + czTotal + '件のみで、' +
       '未確認は' + uncTotal + '件である。',
     '<b>DX・情報関係業務担当職員数は ' + dxinfoKnown + '/' + total + '市で確定（確度A・2024年4月1日基準）。</b>' +
       '最多は' + esc(hi._name) + ' ' + hi._dxinfo + '人、最少は' + esc(lo._name) + ' ' + lo._dxinfo + '人。' +
-      '那覇市・宜野湾市・浦添市は同一資料に収録されているが値が未取得。',
-    '<b>人口は ' + popKnown + '/' + total + '市、普通会計職員数は ' + staffKnown + '/' + total + '市しか確定していない。</b>' +
-      'このため人口補正（指標B）・職員数補正（指標C）の相関は算出できない。'
+      (dxinfoKnown < total
+        ? esc(names(function(r){ return r._dxinfo === null; }).join('・')) + 'は同一資料に収録されているが値が未取得。'
+        : '11市とも同一資料・同一シートの値である。'),
+    (popKnown < total || staffKnown < total
+      ? '<b>人口は ' + popKnown + '/' + total + '市、普通会計職員数は ' + staffKnown + '/' + total + '市しか確定していない。</b>' +
+        'このため人口補正（指標B）・職員数補正（指標C）の相関は算出できない。'
+      : '<b>人口・普通会計職員数は ' + total + '市すべてで確定（同一統計・2024年4月1日基準）。</b>' +
+        '人口補正（指標B）・職員数補正（指標C）も算出している。')
   ];
 
   var implication = [
-    '<b>人数とDX推進度の関係は、正・無・負のいずれとも確定していない。</b>' +
-      '主分析の対が作れず、感度分析の値は主結論に使えない。' +
+    (mainI.n >= MIN_N_CALC && !crossesZero(mainI.rhoci)
+      ? '<b>主指標の信頼区間は0をまたいでいない。ただし相関であり、因果関係を示すものではない。</b>'
+      : '<b>人数とDX推進度の関係は、正・無・負のいずれとも確定していない。</b>') +
+      (mainI.n >= MIN_N_CALC
+        ? '主分析（n = ' + mainI.n + '）の95%信頼区間は' + crossText([mainI.rci, mainI.rhoci]) + '。感度分析の値は主結論に使えない。'
+        : '主分析の対が作れず、感度分析の値は主結論に使えない。') +
       'この仮説が否定されること自体も成果として受け入れる設計にしている。',
     '<b>組織構造の差は事実として確認できる。</b>' +
       'DX専管組織の有無、DX企画と情報システム運用の分離、BPR専管組織の有無、外部専門人材の任用は11市で明確に分かれており、' +
@@ -579,7 +612,7 @@ function renderConclusion(){
     '<b>感度分析の値を主結論に使ってはならない。</b>実装成果スコア（n = ' + sensI.n + '）で ' +
       'Pearson r = ' + (sensI.r===null?'—':sensI.r.toFixed(3)) + ' ' + ciText(sensI.rci) +
       '、Spearman ρ = ' + (sensI.rho===null?'—':sensI.rho.toFixed(3)) + ' ' + ciText(sensI.rhoci) + '。' +
-      '<b>信頼区間はいずれも0をまたいでおり、符号すら確定していない。</b>',
+      '<b>信頼区間は' + crossText([sensI.rci, sensI.rhoci]) + '。</b>',
     '<b>「確認できない」を「実施していない」と読み替えてはならない。</b>' +
       '未確認' + uncTotal + '件は根拠を確認できていない項目であり、非実施を意味しない。',
     '<b>有意でないことは「関係がない」ことを意味しない。</b>n が小さいため検出力が低く、中程度の関係があっても検出できない。'
@@ -824,11 +857,11 @@ function shortageHTML(p, metric, scope){
         '<div class="bar"><i style="width:' + Math.round(q.n/total*100) + '%"></i></div></div>';
     }).join('') + '</div>' +
     '<div class="nextstep"><p class="nextstep-title">あと何が分かれば仮説を検証できるか（優先順）</p><ol>' +
-    '<li>総務省資料の Excel 1753／1754／1756行から<b>那覇市・宜野湾市・浦添市の広義人員</b>を取得する。' +
-    'この3市は現在スコアの確定度が最も高く、値が入れば主分析が直ちに成立します。</li>' +
-    '<li>J-LIS「コンビニ交付提供市区町村」一覧で<b>VI-2を11市分</b>確定する（現在は自治体名が特定できず9市が未確認）。</li>' +
-    '<li>総務省調査の工程表・KPI欄（I-4）と、III-4・VI-4・II-2 の自治体別確認を進める。</li>' +
-    '<li>11市同一定義の人口と普通会計職員数を取得すれば、人口補正・職員数補正の分析が自動的に有効になります。</li></ol></div></div>';
+    '<li><b>実装成果スコアの未確認率が30%を超える市</b>について、未確認項目を市の公表資料で確認する。' +
+    '30%以下になれば主分析の対象に加わります。</li>' +
+    '<li>残る未確認項目は、評価基準日（2026-09-15）時点の状態を示す一次資料で確認する。</li>' +
+    '<li>総務省の2時点の調査で回答が食い違う項目は、基準日時点の状態を市の資料で確認する。</li>' +
+    '<li>値を更新したら <code>tools/build_analysis.py</code> を再実行すると、相関と補正分析が自動的に更新されます。</li></ol></div></div>';
 }
 
 var Y_LABEL = {'_impl':'実装成果スコア（素点・60点）','_implA':'実装成果スコア（補正）',
@@ -1113,7 +1146,8 @@ function renderTypology(){
           '<div class="cdept">' + esc(txt(r.dx_department)) + '</div>' +
           '<div class="cmeta"><span class="chip">' + esc(txt(r.org_hierarchy)) + '</span>' +
           '<span class="chip ' + (r._funcType==='unknown'?'miss':'') + '">' + FUNC_LABEL[r._funcType] + '</span>' +
-          (r._hasBpr ? '<span class="chip ok">業務改善組織あり</span>' : '<span class="chip miss">業務改善組織 未確認</span>') +
+          (r._hasBpr ? '<span class="chip ok">業務改善組織あり</span>'
+            : (r._bprConcurrent ? '<span class="chip">業務改善は兼務体制</span>' : '<span class="chip miss">業務改善組織 未確認</span>')) +
           '</div>' +
           '<div class="cstat">広義人員 <b class="num">' + (r._dxinfo===null?'不明':fmt(r._dxinfo)+'人') + '</b>' +
           '　実装成果 <b class="num">' + fmt(r._impl,1) + '</b>/' + fmt(r._implMax,0) + '</div>' +

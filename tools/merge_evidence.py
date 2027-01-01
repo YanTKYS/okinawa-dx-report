@@ -25,7 +25,9 @@ def R(i,m,f,v,sn,pub,url,st,pd,conf,vs,note):
                 confidence=conf,verification_status=vs,note=note)
 
 new=[]
-# --- 総務省 共通指標（広義）: 8市確定 ---
+# --- 総務省 共通指標（広義）: 11市確定 ---
+#     D001〜D008（8市）は第3回DRで確認済み。D010〜D012（那覇市・宜野湾市・浦添市）は
+#     Issue #10 で原Excelのセルを直接確認し、「不明」から値へ更新した（IDは変えない）。
 soumu={'石垣市':(5,1755),'名護市':(14,1757),'糸満市':(6,1758),'沖縄市':(13,1759),
        '豊見城市':(8,1760),'うるま市':(10,1761),'宮古島市':(8,1762),'南城市':(6,1763)}
 for i,(m,(v,row)) in enumerate(sorted(soumu.items(), key=lambda kv: kv[1][1]), start=1):
@@ -36,12 +38,13 @@ new.append(R('D009','共通','dx_info_staff定義','DX推進担当課室・情�
   '令和6年度 自治体DX・情報化推進概要（本文）','総務省','https://www.soumu.go.jp/main_content/001048571.pdf',
   '8_公的資料','2025-12','A','検証済（第3回DR）',
   '基準日2024年4月1日。DX推進専任部署は「企画立案、部門間調整、全体方針・取組の進捗管理等を担う部署」と定義。情報政策担当課室も集計対象のためDX専任人数として扱えない'))
-new.append(R('D010','那覇市','dx_info_staff','不明',SNAME,'総務省',SZIP,'8_公的資料','2025-12','不明',
-  '未取得（本作業環境から総務省ドメインへ到達不可）','同一資料内 Excel 1753行（団体コード順からの推定位置）に収録されているはず。推測値を入力せず欠損とした'))
-new.append(R('D011','宜野湾市','dx_info_staff','不明',SNAME,'総務省',SZIP,'8_公的資料','2025-12','不明',
-  '未取得（本作業環境から総務省ドメインへ到達不可）','同一資料内 Excel 1754行（推定位置）。デジタル推進係4人等の狭義値を代替に用いてはならない'))
-new.append(R('D012','浦添市','dx_info_staff','不明',SNAME,'総務省',SZIP,'8_公的資料','2025-12','不明',
-  '未取得（本作業環境から総務省ドメインへ到達不可）','同一資料内 Excel 1756行（推定位置）'))
+V_CHECKED='検証済（Issue #10・原ファイルのセルを直接確認）'
+for i,(m,v,row,extra) in enumerate([('那覇市',36,1753,''),
+        ('宜野湾市',12,1754,'デジタル推進係4人等の狭義値（dx_staff）とは定義が異なり、置き換えない'),
+        ('浦添市',14,1756,'行政改革推進課5人（DX・BPR統合部署）とは定義が異なり、按分・置き換えをしない')], start=10):
+    new.append(R('D%03d'%i, m, 'dx_info_staff', str(v), SNAME, '総務省', SZIP, '8_公的資料','2025-12','A', V_CHECKED,
+      ('シート1_組織体制（８）C%d「（５）個別又は全庁的なDX・情報関係業務担当職員数」。Excel %d行「沖縄県／%s／%d」。基準日2024-04-01。DX専任人数ではなく情報政策担当を含む広義値'%(row,row,m,v))
+      + (('。'+extra) if extra else '')))
 new.append(R('D013','石垣市','external_dx_staff','3',SNAME,'総務省',SZIP,'8_公的資料','2025-12','A',
   '検証済（第3回DR）','シート1_組織体制（４）「CIO、CIO補佐官、CISO以外の外部デジタル人材」に「任用している／人数3」。dx_info_staff 5人との重複有無は資料から不明のため合算しない'))
 
@@ -54,7 +57,7 @@ new += [
  R('D022','那覇市','bpr_staff','不明','令和8年度那覇市組織図','那覇市',NAHA_ORG,'3_組織機構図','2026年度','不明',
    '未確認','DX推進室8人のうちBPR主担当が何人かを示す配置表は未公表。按分しない'),
  R('D023','那覇市','population','311916','DXの推進 概要（フッター人口統計）','那覇市',NAHA_DX,'1_自治体公式サイト','2026-08-31','A',
-   '検証済（第1回DR）','総人口311,916（うち外国人10,159）令和8年8月末時点。他10市は同一定義の人口を未取得'),
+   '検証済（第1回DR）','総人口311,916（うち外国人10,159）令和8年8月末時点。定義（住民基本台帳）と基準日が他市の系列と異なるため、Issue #10 以降は分析に使わない。分析用の人口は D081〜D091（沖縄県推計人口 2024-04-01）'),
  R('D024','那覇市','external_dx_staff','有（人数不明）','DXの推進 概要','那覇市',NAHA_DX,'1_自治体公式サイト','2025-12-24','B',
    '検証済（第1回DR）','「DX推進室にデジタル民間専門人材を受け入れています」。人数記載なし。V-2の採点根拠'),
  R('D025','那覇市','推進本部','那覇市デジタル化推進本部（2021年4月設置）','DXの推進 概要','那覇市',NAHA_DX,'1_自治体公式サイト','2025-12-24','A',
@@ -118,6 +121,24 @@ for i,(m,t,u) in enumerate(neg, start=60):
     new.append(R('D%03d'%i, m, '課別職員数（自治体資料）','記載なし（確認済）', t, m, u, '3_組織機構図','不明','A',
       '検証済（第2回DR・本文確認）','当該機構図の本文に課・係別の人数記載が無いことを確認した。未調査ではない。過年度版からの転用・推計は行わない'))
 
+# --- Issue #10: 普通会計職員数・人口（11市・同一統計・同一基準日） ---
+TEIIN='https://www.soumu.go.jp/main_content/000983633.xlsx'
+POPX='https://www.pref.okinawa.jp/toukeika/estimates/2024/pop202404.xls'
+ORDER11=['那覇市','宜野湾市','石垣市','浦添市','名護市','糸満市','沖縄市','豊見城市','うるま市','宮古島市','南城市']
+staff=[2160,683,473,749,573,422,955,440,828,613,313]
+popu=[310431,99904,47231,115094,64006,61062,141625,64851,126730,52448,45734]
+for i,(m,v) in enumerate(zip(ORDER11,staff)):
+    new.append(R('D%03d'%(70+i), m, 'total_staff', str(v), '令和6年地方公共団体定員管理調査 市区町村別データ（000983633.xlsx）',
+      '総務省', TEIIN, '8_公的資料', '2024-12', 'A', V_CHECKED,
+      'シート「掲載データ」J%d（普通会計計）。基準日2024-04-01。公営企業等会計部門の職員を含まない。掲載ページ https://www.soumu.go.jp/main_sosiki/jichi_gyousei/c-gyousei/teiin/251225data.html'%(1688+i)))
+for i,(m,v) in enumerate(zip(ORDER11,popu)):
+    new.append(R('D%03d'%(81+i), m, 'population', str(v), '沖縄県推計人口（令和6年4月1日現在）市町村別人口（pop202404.xls）',
+      '沖縄県企画部統計課', POPX, '8_公的資料', '2024-04', 'A', V_CHECKED,
+      'C%d（総数）。基準日2024-04-01。国勢調査を基礎とする推計人口であり、住民基本台帳人口とは一致しない。11市を同一統計・同一基準日で取得'%(15+i)))
+new.append(R('D092','共通','population定義','沖縄県推計人口（2024-04-01）を11市共通の人口として採用',
+  '沖縄県推計人口（令和6年4月1日現在）','沖縄県企画部統計課', POPX, '8_公的資料','2024-04','A', V_CHECKED,
+  '広義人員・普通会計職員数の基準日（2024-04-01）に合わせた。別案の住民基本台帳人口（2024-01-01、総務省 000959256.xlsx F2242〜F2252）は基準日が3か月ずれるため採用せず、系列を混ぜない'))
+
 # 旧行の supersede 注記
 sup={'E402':'D042','E101':'D020','E102':'D021','E701':'D056','E903':'D050','E902':'D051',
      'E301':'D052','E302':'D053','E602':'D054','E501':'D055','E1101':'D057','E107':'D024'}
@@ -137,21 +158,40 @@ rubric=list(csv.DictReader(io.open(os.path.join(ROOT,'data','scoring_rubric.csv'
 RMAX={r['item_id']:float(r['max_points']) for r in rubric}
 RNAME={r['item_id']:r['item_name'] for r in rubric}
 ORDER=[r['item_id'] for r in rubric]
+# S系のID互換: 既存113件（BASE_KEYS）は従来どおり 市×項目 の順に S001〜 を振り、
+# Issue #10 で新たに確定した項目はその後ろに同じ順序で続ける。既存IDは動かない。
+from scoring_facts import BASE_KEYS, CHANGES, RETRACTED
+V_OLD='検証済（第1〜5回DRの証拠をルーブリックで再判定）'
 sn=0
-for m in MUNIS:
-    for iid in ORDER:
-        f=FACTS.get((m,iid))
-        if f is None: continue
-        sn+=1
-        pts=f['points']; mx=RMAX[iid]
-        st='満点' if pts>=mx else ('部分点' if pts>0 else '確認済み0点')
-        new.append(R('S%03d'%sn, m, '%s_%s'%(iid,RNAME[iid]), '%g/%g点・%s'%(pts,mx,st),
-            f['source_title'], m if not f['source_url'].startswith('https://www.soumu') and
-            not f['source_url'].startswith('https://www.digital') and
-            not f['source_url'].startswith('https://www.lg-waps') else '総務省・デジタル庁等',
-            f['source_url'], '9_採点根拠', '不明', f['confidence'],
-            '検証済（第1〜5回DRの証拠をルーブリックで再判定）',
-            '%s ／ 判定理由: %s' % (f['evidence'], f['note'])))
+for batch in (True, False):
+    for m in MUNIS:
+        for iid in ORDER:
+            if ((m,iid) in BASE_KEYS) != batch: continue
+            f=FACTS.get((m,iid))
+            if f is None and (m,iid) in RETRACTED:
+                # 得点を取り消した項目も、IDと経緯を残すため行を消さない
+                f=RETRACTED[(m,iid)]; sn+=1
+                new.append(R('S%03d'%sn, m, '%s_%s'%(iid,RNAME[iid]), '未確認（%g/%g点から変更）'%(f['old_points'],RMAX[iid]),
+                    f['source_title'], '総務省・デジタル庁等', f['source_url'], '9_採点根拠', f['published'], '不明', f['verified'],
+                    '%s ／ 判定理由: %s' % (f['evidence'], f['note'])))
+                continue
+            if f is None: continue
+            sn+=1
+            pts=f['points']; mx=RMAX[iid]
+            st='満点' if pts>=mx else ('部分点' if pts>0 else '確認済み0点')
+            note='%s ／ 判定理由: %s' % (f['evidence'], f['note'])
+            if (m,iid) in CHANGES: note += ' ／ 変更履歴（Issue #10）: ' + CHANGES[(m,iid)]
+            new.append(R('S%03d'%sn, m, '%s_%s'%(iid,RNAME[iid]), '%g/%g点・%s'%(pts,mx,st),
+                f['source_title'], m if not f['source_url'].startswith('https://www.soumu') and
+                not f['source_url'].startswith('https://www.digital') and
+                not f['source_url'].startswith('https://www.lg-waps') else '総務省・デジタル庁等',
+                f['source_url'], '9_採点根拠', f.get('published','不明'), f['confidence'],
+                f.get('verified', V_OLD), note))
+
+# 確認日: 2027-01-01 に原資料を開いて確認した行は、その日付を入れる（公表日・基準日とは別）
+CD_CHECKED='2027-01-01'
+for r in new:
+    if r['verification_status'].startswith('検証済（Issue #10'): r['confirmed_date']=CD_CHECKED
 
 out=rows+new
 with io.open(P,'w',encoding='utf-8',newline='') as f:
