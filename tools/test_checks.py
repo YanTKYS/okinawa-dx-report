@@ -84,13 +84,9 @@ cz_total=sum(1 for s in sc if s['status']==CONFIRMED_ZERO)
 check('確認済み0点が実際に存在する（区別が機能している）', cz_total>0, '%d件'%cz_total)
 # 名指しで「無い／未実施」と報告された項目のみが確認済み0点。補集合からの導出は禁止。
 def st(m,i): return [s for s in sc if s['municipality']==m and s['item_id']==i][0]['status']
-# 第1〜5回DRの名指し報告は4件（名護市 I-2 は Issue #10 で改定版の公表を確認し得点へ変更）。
-# Issue #10 で総務省R06・R07個別資料の自治体別セルの否定回答を直接確認した10件を加える。
-NAMED_DR = {('糸満市','III-1'),('石垣市','III-1'),('糸満市','V-1'),('那覇市','V-3')}
-DIRECT_NEG = {('名護市','V-2'),('糸満市','V-2'),('うるま市','V-2'),('南城市','V-2'),
-             ('石垣市','V-3'),('名護市','V-3'),('沖縄市','V-3'),('豊見城市','V-3'),
-             ('宮古島市','V-3'),('南城市','V-3')}
-NAMED = NAMED_DR | DIRECT_NEG
+# 確認済み0点は、R06・R07 の両時点の自治体別セルで否定され、かつ否定の範囲が満点・部分点の条件すべてに及ぶ3件だけ。
+DIRECT_NEG = {('糸満市','III-1'),('石垣市','III-1'),('糸満市','V-1')}
+NAMED = DIRECT_NEG
 check('糸満市 III-1（電子決裁機能なし）は確認済み0点', st('糸満市','III-1')==CONFIRMED_ZERO, st('糸満市','III-1'))
 check('石垣市 III-1（電子決裁機能なし）は確認済み0点', st('石垣市','III-1')==CONFIRMED_ZERO, st('石垣市','III-1'))
 check('糸満市 V-1（2024年度調査で未実施と明示）は確認済み0点', st('糸満市','V-1')==CONFIRMED_ZERO, st('糸満市','V-1'))
@@ -100,7 +96,7 @@ check('名護市 I-2 は改定版（令和8年7月）の公表確認により 4�
       any(e['municipality']=='名護市' and e['field'].startswith('I-2') and '変更履歴（Issue #10）' in e['note']
           for e in ev), st('名護市','I-2'))
 actual_zero={(x['municipality'],x['item_id']) for x in sc if x['status']==CONFIRMED_ZERO}
-check('確認済み0点は名指し報告4件と原Excel直接確認10件の計14件のみ（補集合からの導出が無い）',
+check('確認済み0点は原Excelを直接確認した3件のみ（補集合からの導出が無い）',
       actual_zero==NAMED, str(sorted(actual_zero-NAMED))+' / 不足:'+str(sorted(NAMED-actual_zero)))
 check('旧・導出規則R3（補集合からの否定推定）が採点ファクト表から除去されている',
       'DERIVED' not in txt('tools/scoring_facts.py') and
@@ -125,11 +121,18 @@ for m,i in sorted(DIRECT_NEG):
     if not ('R06' in t and 'R07' in t): bad.append('%s %s 2時点の確認なし'%(m,i))
     if not _re.search(r'D17\d\d=○', r['evidence']): bad.append('%s %s 自治体別セル参照なし'%(m,i))
     if r['confidence']!='A': bad.append('%s %s 確度A以外'%(m,i))
-check('原Excel直接確認の確認済み0点10件は、R06・R07両時点の自治体別セル（D列=○）を根拠に持つ',
+check('確認済み0点3件は、R06・R07両時点の自治体別セル（D列=○）を根拠に持つ',
       not bad, str(bad))
 check('補集合からの否定推定に使う語（非選択・記載なしを否定とみなす）が新規の確認済み0点に無い',
       not any(k in (_row(m,i)['evidence']+_row(m,i)['note']) for m,i in DIRECT_NEG
               for k in ['非選択','記載が無いため0点','選択していないため']))
+# 「任用なし」「採用区分なし」はアドバイザー派遣・専門職配置・募集の否定ではない。全市同じく未確認
+check('V-2（任用なし4市）・V-3（採用区分なし7市）を、別条件が未確認のまま0点にしていない',
+      all(st(m,'V-2')=='未確認' for m in ['名護市','糸満市','うるま市','南城市']) and
+      all(st(m,'V-3')=='未確認' for m in ['那覇市','石垣市','名護市','沖縄市','豊見城市','宮古島市','南城市']))
+check('II-3 の満点は対象窓口を確認できた市だけで、対応手続数を根拠にしていない',
+      {m for m in CITIES if st(m,'II-3')=='満点'}=={'石垣市'} and '市民課' in _row('石垣市','II-3')['evidence'] and
+      not any('手続数から' in _row(m,'II-3')['note'] for m in CITIES))
 # R06（2024-04-01）が肯定・R07（2025-04-01）が否定で、基準日時点の別資料が無い項目は全市同じく未確認
 check('新旧の総務省回答が食い違う項目（浦添・南城 II-3、うるま V-3）に同じ規則を適用している',
       all(st(m,i)=='未確認' for m,i in [('浦添市','II-3'),('南城市','II-3'),('うるま市','V-3')]))
@@ -146,7 +149,7 @@ bad=[]
 for r in mu:
     m=r['municipality']; ee=(r['external_expert'] or '').strip()
     v2=st(m,'V-2')
-    if v2=='未確認' and ee not in MISS:
+    if v2=='未確認' and ee not in MISS and not (ee.startswith('任用なし（総務省R06・R07') and '未確認' in ee):
         bad.append('%s: V-2=未確認 なのに external_expert=%s'%(m,ee))
     if v2!='未確認' and float([x for x in sc if x['municipality']==m and x['item_id']=='V-2'][0]['points'])>0 \
        and not ee.startswith('有'):
@@ -549,7 +552,7 @@ retracted=[e for e in sev if e['value'].startswith('未確認（')]
 check('採点根拠が evidence.csv へ統合されている（得点%d件＋未確認へ変更した経緯%d件）'%(len(sev)-len(retracted),len(retracted)),
       len(sev)-len(retracted)==len(scored_rows), '%d vs %d'%(len(sev)-len(retracted),len(scored_rows)))
 check('未確認へ変更した項目は、採点結果でも未確認・0点で、変更理由が残っている',
-      {(e['municipality'],e['field'].split('_')[0]) for e in retracted}=={('うるま市','V-3'),('南城市','II-3')} and
+      {(e['municipality'],e['field'].split('_')[0]) for e in retracted}=={('うるま市','V-3'),('南城市','II-3'),('那覇市','V-3')} and
       all(st(e['municipality'],e['field'].split('_')[0])=='未確認' and '判定理由' in e['note'] for e in retracted),
       str([(e['municipality'],e['field']) for e in retracted]))
 check('evidence_id が一意で、S系の点数が採点結果と一致している',
