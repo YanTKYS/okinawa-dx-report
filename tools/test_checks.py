@@ -84,20 +84,62 @@ cz_total=sum(1 for s in sc if s['status']==CONFIRMED_ZERO)
 check('確認済み0点が実際に存在する（区別が機能している）', cz_total>0, '%d件'%cz_total)
 # 名指しで「無い／未実施」と報告された項目のみが確認済み0点。補集合からの導出は禁止。
 def st(m,i): return [s for s in sc if s['municipality']==m and s['item_id']==i][0]['status']
-NAMED = {('糸満市','III-1'),('石垣市','III-1'),('糸満市','V-1'),('名護市','I-2'),('那覇市','V-3')}
+# 第1〜5回DRの名指し報告は4件（名護市 I-2 は Issue #10 で改定版の公表を確認し得点へ変更）。
+# Issue #10 で総務省R06・R07個別資料の自治体別セルの否定回答を直接確認した10件を加える。
+NAMED_DR = {('糸満市','III-1'),('石垣市','III-1'),('糸満市','V-1'),('那覇市','V-3')}
+DIRECT_NEG = {('名護市','V-2'),('糸満市','V-2'),('うるま市','V-2'),('南城市','V-2'),
+             ('石垣市','V-3'),('名護市','V-3'),('沖縄市','V-3'),('豊見城市','V-3'),
+             ('宮古島市','V-3'),('南城市','V-3')}
+NAMED = NAMED_DR | DIRECT_NEG
 check('糸満市 III-1（電子決裁機能なし）は確認済み0点', st('糸満市','III-1')==CONFIRMED_ZERO, st('糸満市','III-1'))
 check('石垣市 III-1（電子決裁機能なし）は確認済み0点', st('石垣市','III-1')==CONFIRMED_ZERO, st('石垣市','III-1'))
 check('糸満市 V-1（2024年度調査で未実施と明示）は確認済み0点', st('糸満市','V-1')==CONFIRMED_ZERO, st('糸満市','V-1'))
-check('名護市 I-2（計画期間終了）は確認済み0点', st('名護市','I-2')==CONFIRMED_ZERO, st('名護市','I-2'))
+_n12=[s for s in sc if s['municipality']=='名護市' and s['item_id']=='I-2'][0]
+check('名護市 I-2 は改定版（令和8年7月）の公表確認により 4点（旧・確認済み0点から変更、履歴あり）',
+      float(_n12['points'])==4 and st('名護市','I-2')!=CONFIRMED_ZERO and
+      any(e['municipality']=='名護市' and e['field'].startswith('I-2') and '変更履歴（Issue #10）' in e['note']
+          for e in ev), st('名護市','I-2'))
 actual_zero={(x['municipality'],x['item_id']) for x in sc if x['status']==CONFIRMED_ZERO}
-check('確認済み0点は名指し報告のある5件のみ（補集合からの導出が無い）',
+check('確認済み0点は名指し報告4件と原Excel直接確認10件の計14件のみ（補集合からの導出が無い）',
       actual_zero==NAMED, str(sorted(actual_zero-NAMED))+' / 不足:'+str(sorted(NAMED-actual_zero)))
 check('旧・導出規則R3（補集合からの否定推定）が採点ファクト表から除去されている',
       'DERIVED' not in txt('tools/scoring_facts.py') and
       '非選択＝確認済み0点として確定' not in txt('tools/scoring_facts.py'))
-check('R3で差し戻した項目が未確認に戻っている（II-3・II-4・V-2・V-3）',
-      all(st(m,i)=='未確認' for m,i in
-          [('石垣市','II-3'),('豊見城市','II-4'),('南城市','V-2'),('沖縄市','V-3')]))
+# 旧R3で差し戻した項目は、補集合ではなく自治体別の一次資料で確定した場合にだけ未確認から動かす。
+#   得点あり: 自市名義の肯定根拠（URL付き）があること
+#   確認済み0点: DIRECT_NEG に含まれ、R06・R07 の両時点の自治体別セル参照を根拠に持つこと
+import re as _re
+def _row(m,i): return [s for s in sc if s['municipality']==m and s['item_id']==i][0]
+bad=[]
+for m,i in [('石垣市','II-3'),('豊見城市','II-4'),('南城市','V-2'),('沖縄市','V-3')]:
+    r=_row(m,i)
+    if r['status']=='未確認': continue
+    if not r['source_url'].startswith('http'): bad.append('%s %s 出典なし'%(m,i))
+    if r['status']==CONFIRMED_ZERO and (m,i) not in DIRECT_NEG: bad.append('%s %s 直接確認リスト外の0点'%(m,i))
+check('旧R3で差し戻した項目は、未確認のままか、自治体別の一次資料で確定している（補集合推定の復活なし）',
+      not bad, str(bad))
+bad=[]
+for m,i in sorted(DIRECT_NEG):
+    r=_row(m,i); t=r['evidence']+r['note']
+    if r['status']!=CONFIRMED_ZERO: bad.append('%s %s status=%s'%(m,i,r['status'])); continue
+    if not ('R06' in t and 'R07' in t): bad.append('%s %s 2時点の確認なし'%(m,i))
+    if not _re.search(r'D17\d\d=○', r['evidence']): bad.append('%s %s 自治体別セル参照なし'%(m,i))
+    if r['confidence']!='A': bad.append('%s %s 確度A以外'%(m,i))
+check('原Excel直接確認の確認済み0点10件は、R06・R07両時点の自治体別セル（D列=○）を根拠に持つ',
+      not bad, str(bad))
+check('補集合からの否定推定に使う語（非選択・記載なしを否定とみなす）が新規の確認済み0点に無い',
+      not any(k in (_row(m,i)['evidence']+_row(m,i)['note']) for m,i in DIRECT_NEG
+              for k in ['非選択','記載が無いため0点','選択していないため']))
+# R06（2024-04-01）が肯定・R07（2025-04-01）が否定で、基準日時点の別資料が無い項目は全市同じく未確認
+check('新旧の総務省回答が食い違う項目（浦添・南城 II-3、うるま V-3）に同じ規則を適用している',
+      all(st(m,i)=='未確認' for m,i in [('浦添市','II-3'),('南城市','II-3'),('うるま市','V-3')]))
+# 組織記述 bpr_department と採点 IV-1 の水準を揃える（満点＝専管組織名、半点＝「兼務：」）
+bad=[]
+for r in mu:
+    b=(r['bpr_department'] or '').strip(); q=st(r['municipality'],'IV-1')
+    if q=='満点' and (b in MISS or b.startswith('兼務')): bad.append('%s 満点なのに %s'%(r['municipality'],b))
+    if q=='部分点' and not b.startswith('兼務：'): bad.append('%s 半点なのに %s'%(r['municipality'],b))
+check('bpr_department が IV-1 の採点と同じ水準になっている', not bad, str(bad))
 # 採点で未確認に戻した事実を、組織比較の記述列で「無」と断定していないこと
 # （採点では推測禁止・記述では推測可、という二重基準を作らない）
 bad=[]
@@ -177,18 +219,41 @@ elig=[r['municipality'] for r in mu if r['main_analysis_eligible'].startswith('�
 print('        （参考）主分析対象 %d市: %s'%(len(elig),'／'.join(elig) or 'なし'))
 
 print('\n[6] 広義／狭義の分離')
-SOUMU={'石垣市':5,'名護市':14,'糸満市':6,'沖縄市':13,'豊見城市':8,'うるま市':10,'宮古島市':8,'南城市':6}
+SOUMU={'那覇市':36,'宜野湾市':12,'石垣市':5,'浦添市':14,'名護市':14,'糸満市':6,'沖縄市':13,
+       '豊見城市':8,'うるま市':10,'宮古島市':8,'南城市':6}
 ok=True; bad=[]
 for r in mu:
     m=r['municipality']; dxi=num(r['dx_info_staff']); dxs=num(r['dx_staff'])
     if m in SOUMU and dxi!=SOUMU[m]: ok=False; bad.append('%s dx_info=%s'%(m,r['dx_info_staff']))
     if m in SOUMU and dxs is not None and dxs==SOUMU[m]: ok=False; bad.append('%s 広義値が dx_staff に混入'%m)
-check('総務省広義値が8市で正しく格納されている', ok, ';'.join(bad))
+check('総務省広義値が11市で正しく格納されている', ok and len(SOUMU)==11, ';'.join(bad))
 check('那覇市の狭義 dx_staff は 8（総務省値ではない）',
       num([r for r in mu if r['municipality']=='那覇市'][0]['dx_staff'])==8)
-check('那覇市・宜野湾市・浦添市の dx_info_staff は欠損（推測していない）',
-      all(num([r for r in mu if r['municipality']==c][0]['dx_info_staff']) is None
-          for c in ['那覇市','宜野湾市','浦添市']))
+# 那覇市・宜野湾市・浦添市は Issue #10 で原Excelのセル（C1753・C1754・C1756）を直接確認して格納。
+# 推測・按分ではないことを、evidence.csv の D010〜D012 が値・セル参照・確度Aを持つことで検証する。
+_d={e['evidence_id']:e for e in ev}
+check('那覇市・宜野湾市・浦添市の dx_info_staff は原Excelのセル参照つきで格納されている（推測・按分なし）',
+      all(_d[i]['municipality']==c and _d[i]['field']=='dx_info_staff' and _d[i]['value']==str(v)
+          and ('C%d'%row) in _d[i]['note'] and _d[i]['confidence']=='A'
+          for i,c,v,row in [('D010','那覇市',36,1753),('D011','宜野湾市',12,1754),('D012','浦添市',14,1756)]))
+check('宜野湾市の狭義 dx_staff は広義値12に置き換えられていない',
+      num([r for r in mu if r['municipality']=='宜野湾市'][0]['dx_staff'])!=12)
+# 人口・普通会計職員数は11市とも同一統計・同一基準日（2024-04-01）・確度A
+POP={'那覇市':310431,'宜野湾市':99904,'石垣市':47231,'浦添市':115094,'名護市':64006,'糸満市':61062,
+       '沖縄市':141625,'豊見城市':64851,'うるま市':126730,'宮古島市':52448,'南城市':45734}
+STAFF={'那覇市':2160,'宜野湾市':683,'石垣市':473,'浦添市':749,'名護市':573,'糸満市':422,
+         '沖縄市':955,'豊見城市':440,'うるま市':828,'宮古島市':613,'南城市':313}
+check('人口は11市とも沖縄県推計人口 2024-04-01（確度A）で、別統計の値が混ざっていない',
+      all(num(r['population'])==POP[r['municipality']] and r['population_source_date']=='2024-04-01'
+          and r['population_confidence']=='A' for r in mu) and
+      not any(r['population']=='311916' for r in mu))
+check('普通会計職員数は11市とも定員管理調査 2024-04-01（確度A）',
+      all(num(r['total_staff'])==STAFF[r['municipality']] and r['total_staff_source_date']=='2024-04-01'
+          and r['total_staff_confidence']=='A' for r in mu))
+check('人口・職員数の各値に evidence.csv の根拠行（セル参照つき）がある',
+      all(any(e['municipality']==m and e['field']=='population' and e['value']==str(POP[m]) and 'C' in e['note'] for e in ev)
+          and any(e['municipality']==m and e['field']=='total_staff' and e['value']==str(STAFF[m]) and 'J' in e['note'] for e in ev)
+          for m in POP))
 check('浦添市は dx_staff へ按分していない（統合部署5人を別列で保持）',
       num([r for r in mu if r['municipality']=='浦添市'][0]['dx_staff']) is None and
       num([r for r in mu if r['municipality']=='浦添市'][0]['dx_bpr_combined_staff'])==5)
@@ -225,8 +290,8 @@ for r in mu:
         if p100 is None or abs(p100-dxi/tot*100)>0.01: errs.append('%s per100'%r['municipality'])
 check('人口補正・職員数補正の計算が正しい', not errs, str(errs))
 n=[r for r in mu if r['municipality']=='那覇市'][0]
-check('那覇市 狭義 per10k = 8/311916*10000 ≒ 0.26',
-      abs(num(n['dx_staff_per_10000_population']) - 8/311916*10000) < 0.01,
+check('那覇市 狭義 per10k = 8/310431*10000 ≒ 0.26',
+      abs(num(n['dx_staff_per_10000_population']) - 8/310431*10000) < 0.005,
       str(n['dx_staff_per_10000_population']))
 
 print('\n[8] 相関計算の再計算一致（独立実装と突合）')
@@ -332,7 +397,7 @@ check('Spearman は単調非線形で 1.0', abs(pear(rank([1,2,3,4]),rank([1,4,9
 sens=[a for a in an if a['metric']=='dx_info_staff' and a['score_type']=='raw'
       and a['outcome']=='impl' and a['scope'].startswith('感度')][0]
 xs=[num(r['dx_info_staff']) for r in mu if num(r['dx_info_staff']) is not None]
-check('感度分析の説明変数に同順位が存在し平均順位で処理されている（8人が2市・6人が2市）',
+check('感度分析の説明変数に同順位が存在し平均順位で処理されている（14人が2市・8人が2市・6人が2市）',
       len(set(rank(xs)))<len(xs) and int(sens['n'])==len(xs), str(sorted(xs)))
 
 print('\n[10] 主分析と感度分析の分離／被説明変数の設計')
@@ -372,7 +437,13 @@ if mn=={0}:
           all('未取得' in a['note'] or '主分析対象' in a['note'] for a in main_rows),
           str([a['note'][:40] for a in main_rows[:2]]))
 else:
-    check('主分析の行が算出されている', True)
+    # 主分析が算出された場合: 対象市の内訳・除外数が municipalities.csv と一致し、因果否定の注記を持つ
+    _el=[r['municipality'] for r in mu if r['impl_main_analysis_eligible'].startswith('該当')]
+    check('主分析の対象市が実装成果未確認率30%以下の市と一致している',
+          all(a['included_municipalities']=='／'.join(_el) and int(a['n'])==len(_el) for a in main_rows),
+          str(sorted({a['included_municipalities'] for a in main_rows})))
+    check('主分析の行に「相関は因果を意味しない」注記がある',
+          all('因果を意味しない' in a['note'] for a in main_rows))
 
 print('\n[11] UIの表示規律')
 js=txt('assets/app.js'); html=txt('index.html')
@@ -474,10 +545,69 @@ check('採点した項目すべてに判定理由（ルーブリック条件へ�
 check('未確認項目は「非実施」と表現していない',
       all('実施していない' not in s['note'] for s in sc))
 sev=[e for e in ev if e['evidence_id'].startswith('S')]
-check('採点根拠が evidence.csv へ統合されている（%d件）'%len(sev), len(sev)==len(scored_rows),
-      '%d vs %d'%(len(sev),len(scored_rows)))
+retracted=[e for e in sev if e['value'].startswith('未確認（')]
+check('採点根拠が evidence.csv へ統合されている（得点%d件＋未確認へ変更した経緯%d件）'%(len(sev)-len(retracted),len(retracted)),
+      len(sev)-len(retracted)==len(scored_rows), '%d vs %d'%(len(sev)-len(retracted),len(scored_rows)))
+check('未確認へ変更した項目は、採点結果でも未確認・0点で、変更理由が残っている',
+      {(e['municipality'],e['field'].split('_')[0]) for e in retracted}=={('うるま市','V-3'),('南城市','II-3')} and
+      all(st(e['municipality'],e['field'].split('_')[0])=='未確認' and '判定理由' in e['note'] for e in retracted),
+      str([(e['municipality'],e['field']) for e in retracted]))
+check('evidence_id が一意で、S系の点数が採点結果と一致している',
+      len({e['evidence_id'] for e in ev})==len(ev) and
+      all(e['value'].startswith('%s/%s点'%(s['points'],s['max_points'])) for s in scored_rows for e in sev
+          if e['municipality']==s['municipality'] and e['field'].split('_')[0]==s['item_id']))
+check('原資料を確認した行の確認日が、公表日より前になっていない（確認日と公表日の区別）',
+      all(e['confirmed_date']=='2027-01-01' for e in ev if 'Issue #10' in e['verification_status']))
 check('Deep Research の圧縮CSV表記（S1/S5等のsource_id）をそのまま持ち込んでいない',
       not any(re.match(r'^S\d$', (e['source_name'] or '').strip()) for e in ev))
+
+print('\n[14] 定量実績CSV・採否ログ（採点と別管理）')
+om=rd('data/dx_outcome_metrics.csv'); lg=rd('docs/adoption-log.csv')
+OM_COLS=['municipality','municipality_code','metric_name','value','unit','period','scope','denominator',
+         'measurement_type','source_name','source_url','sheet_or_page','confidence','note']
+check('dx_outcome_metrics.csv は所定の14列を先頭に持つ', list(om[0].keys())[:14]==OM_COLS, str(list(om[0].keys())[:14]))
+check('dx_outcome_metrics.csv の市名・団体コードが municipalities.csv と一致',
+      all(any(m['municipality']==r['municipality'] and m['municipality_code']==r['municipality_code'] for m in mu) for r in om))
+check('dx_outcome_metrics.csv の全行に一次資料URL・参照位置・確度A/Bがある',
+      all(r['source_url'].startswith('http') and r['sheet_or_page'].strip() and r['confidence'] in ('A','B') for r in om))
+check('定量実績CSVを採点・分析の生成元が読み込んでいない（採点と別管理）',
+      all('dx_outcome_metrics' not in txt(f) for f in ('tools/build_analysis.py','tools/scoring_facts.py','tools/merge_evidence.py','assets/app.js')))
+cand=[r for r in lg if r['report']=='採点候補']
+check('採否ログは 事前調査の132候補すべてに判断と理由を持つ',
+      len(cand)==132 and all(r['decision'] in ('採用','保留','未確認へ変更') and r['reason'].strip() for r in cand), '%d件'%len(cand))
+check('採否ログで保留とした候補は採点結果で未確認または既存点のまま（得点に反映していない）',
+      all(r['score_before']==r['score_after'] for r in cand if r['decision']=='保留'),
+      str([r['municipality']+r['target'] for r in cand if r['decision']=='保留' and r['score_before']!=r['score_after']]))
+
+check('採否ログの変更後の点数が、採点結果と全件一致している',
+      all(r['score_after']=='%s（%s）'%(s['points'],s['status']) for r in lg if r['score_after']
+          for s in sc if s['municipality']==r['municipality'] and s['item_id']==r['target']),
+      str([(r['municipality'],r['target']) for r in lg if r['score_after'] for s in sc
+           if s['municipality']==r['municipality'] and s['item_id']==r['target'] and r['score_after']!='%s（%s）'%(s['points'],s['status'])]))
+import hashlib
+# 本文・READMEの数値が生成CSVとずれていないこと（手作業の転記漏れ・旧数値の残存を検出する）
+_g=lambda v:v.replace('-','−')
+def _ci(a,k): return _g('%s [%s, %s]'%(a[k],a[k+'_ci_low'],a[k+'_ci_high']))
+rep=txt('docs/okinawa-city-dx-report.md'); rdm=txt('README.md')
+bad=[(a['metric'],a['outcome'],a['score_type'],k) for a in an for k in ('pearson','spearman')
+     if _ci(a,k).replace('**','') not in rep]
+check('レポート本文に相関18通りの係数・信頼区間が現在の値で載っている', not bad, str(bad))
+bad=[(a['metric'],k) for a in main_rows if a['score_type']=='raw' for k in ('pearson','spearman') if _ci(a,k) not in rdm]
+check('README の主分析の値が現在の値と一致している', not bad, str(bad))
+_cnt={k:sum(1 for s in sc if s['status']==k) for k in STATUSES}
+check('本文・READMEの得点件数・未確認件数が採点結果と一致している',
+      all('| 未確認 | 118件 | **%d件** |'%_cnt['未確認'] in rep and
+          '%d件（満点%d・部分点%d・**確認済み0点 %d件**）'%(len(sc)-_cnt['未確認'],_cnt['満点'],_cnt['部分点'],_cnt[CONFIRMED_ZERO]) in d
+          for d in (rdm,)) and '未確認%d件を'%_cnt['未確認'] in rep and '未確認%d件を'%_cnt['未確認'] in rdm)
+bad=[r['municipality'] for r in mu if '| %s | %s人 | A | %s人 | %s人 | %s | %s |'%(r['municipality'],r['dx_info_staff'],
+     format(int(r['population']),','),format(int(r['total_staff']),','),r['dx_info_staff_per_10000_population'],r['dx_info_staff_per_100_staff']) not in rep]
+check('本文の人員・人口・職員数の表が municipalities.csv と11市とも一致している', not bad, str(bad))
+check('凍結ルーブリックのSHA-256が不変',
+      hashlib.sha256(open(os.path.join(ROOT,'data','scoring_rubric.csv'),'rb').read()).hexdigest()=='ecb95d994977eae2401bd8fd66aba2b9b72d8b736c34e64a0fd5d40e952a89e5')
+check('公開ファイルに非公開の作業番号・調査用URLが残っていない',
+      not any(re.search(r'Issue #5\d|cms\.city|claude\.ai/(?!code)|chatgpt\.com',txt(f)) for f in
+              ('README.md','docs/methodology.md','docs/okinawa-city-dx-report.md','docs/sources.md','docs/adoption-log.csv',
+               'data/evidence.csv','data/scoring_results.csv','data/dx_outcome_metrics.csv','tools/scoring_facts.py','tools/merge_evidence.py','assets/app.js')))
 
 print('\n' + ('='*60))
 if FAIL:
